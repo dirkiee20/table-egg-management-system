@@ -33,6 +33,17 @@ const FIELD_TO_GRADE = {
 
 const Sales = () => {
   const [sales, setSales] = useState([]);
+  const [customerFilter, setCustomerFilter] = useState('');
+  const [addressFilter, setAddressFilter] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState('');
+  const customerQuery = customerFilter.trim().toLowerCase();
+  const addressQuery = addressFilter.trim().toLowerCase();
+  const filteredSales = sales.filter(sale =>
+    (sale.customer_name || sale.customer || '').toLowerCase().includes(customerQuery) &&
+    (sale.address || '').toLowerCase().includes(addressQuery) &&
+    (!paymentFilter || sale.status === paymentFilter)
+  );
+
   const [loading, setLoading] = useState(true);
   const [errorMarker, setErrorMarker] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -335,6 +346,22 @@ const Sales = () => {
 
       <div className="card">
         <h3 style={{ fontSize: '1.125rem', color: 'var(--text-main)', marginBottom: '16px' }}>Invoice Ledger</h3>
+        <div className="filter-bar">
+          <input type="search" aria-label="Customer name" placeholder="Customer name"
+            value={customerFilter} onChange={e => setCustomerFilter(e.target.value)} />
+          <input type="search" aria-label="Customer address" placeholder="Customer address"
+            value={addressFilter} onChange={e => setAddressFilter(e.target.value)} />
+          <select aria-label="Payment status" value={paymentFilter} onChange={e => setPaymentFilter(e.target.value)}>
+            <option value="">All payment statuses</option>
+            <option value="Paid">Fully paid</option>
+            <option value="Partial">Partially paid</option>
+          </select>
+          <button type="button" className="btn-secondary" onClick={() => {
+            setCustomerFilter('');
+            setAddressFilter('');
+            setPaymentFilter('');
+          }}>Clear filters</button>
+        </div>
         <div className="table-responsive">
           <table className="data-table">
             <thead>
@@ -359,13 +386,13 @@ const Sales = () => {
                     <Loader2 className="spin" size={24} style={{ margin: '0 auto', color: 'var(--primary)' }} />
                   </td>
                 </tr>
-              ) : sales.length === 0 ? (
+              ) : filteredSales.length === 0 ? (
                 <tr>
                   <td colSpan="11" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
-                    No sales recorded yet.
+                    {sales.length ? 'No invoices match these filters.' : 'No sales recorded yet.'}
                   </td>
                 </tr>
-              ) : sales.map(sale => (
+              ) : filteredSales.map(sale => (
                 <tr key={sale.id}>
                   <td className="font-medium text-muted">INV-{sale.id}</td>
                   <td>{sale.date}</td>

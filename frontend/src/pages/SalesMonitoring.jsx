@@ -2,7 +2,26 @@ import React, { useState, useEffect } from 'react';
 import { Download, TrendingUp, TrendingDown, CircleDollarSign, Users, Package, Loader2, AlertCircle, BarChart3, Clock } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Area, AreaChart } from 'recharts';
 import { api } from '../services/api';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import '../App.css';
+
+const ReportSaver = registerPlugin('ReportSaver');
+
+async function saveReport(filename, rows) {
+  const csv = '\uFEFF' + rows.map(row => row.join(',')).join('\r\n');
+  if (Capacitor.getPlatform() === 'android') {
+    await ReportSaver.save({ filename, csv });
+    return;
+  }
+
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
 
 const ChartTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
@@ -25,6 +44,8 @@ const SalesMonitoring = () => {
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [exportError, setExportError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [filter, setFilter]     = useState('Last 7 Days');
 
   useEffect(() => { loadData(); }, []);
@@ -78,15 +99,9 @@ const SalesMonitoring = () => {
 
   const CHART_DATA = buildChartData();
 
-  const dateSet = () => {
-    const m = {};
-    getFilteredDates().forEach(d => { m[`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`] = true; });
-    return m;
-  };
-
-  const ds = dateSet();
-  const activeSales    = sales.filter(s => ds[s.date]);
-  const activeExpenses = expenses.filter(e => ds[e.date]);
+  const dates = new Set(CHART_DATA.map(day => day.dateStr));
+  const activeSales = sales.filter(s => dates.has(s.date));
+  const activeExpenses = expenses.filter(e => dates.has(e.date));
 
   const totalRevenue     = activeSales.reduce((s, r) => s + Number(r.total), 0);
   const totalBalance     = activeSales.reduce((s, r) => s + (Number(r.balance) || 0), 0);
@@ -95,6 +110,29 @@ const SalesMonitoring = () => {
   const totalOrders      = activeSales.length;
   const uniqueCustomers  = new Set(activeSales.map(s => (s.customer_name || s.customer)?.toLowerCase().trim())).size;
   const avgOrderValue    = totalOrders > 0 ? (totalRevenue / totalOrders) : 0;
+
+  const exportReport = async () => {
+    setSaving(true);
+    setExportError('');
+    try {
+      const filename = `sales-expenses_${CHART_DATA[0].dateStr}_${CHART_DATA.at(-1).dateStr}.csv`;
+      await saveReport(filename, [
+        ['Date', 'Sales (PHP)', 'Expenses (PHP)', 'Net profit (PHP)'],
+        ...CHART_DATA.map(day => [
+          day.dateStr, day.sales.toFixed(2), day.expenses.toFixed(2), (day.sales - day.expenses).toFixed(2)
+        ]),
+        ['Total', totalRevenue.toFixed(2), totalExpenseNum.toFixed(2), netProfit.toFixed(2)],
+        [],
+        ['Total balance (PHP)', totalBalance.toFixed(2)],
+        ['Average order (PHP)', avgOrderValue.toFixed(2)],
+        ['Unique customers', uniqueCustomers]
+      ]);
+    } catch {
+      setExportError('Could not save the CSV. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
@@ -129,10 +167,13 @@ const SalesMonitoring = () => {
             <option>This Month</option>
             <option>Last Month</option>
           </select>
-          <button className="btn-secondary"><Download size={16} /> Export</button>
+          <button className="btn-secondary" onClick={exportReport} disabled={saving || !!errorMsg}>
+            <Download size={16} /> {saving ? 'Saving…' : 'Export'}
+          </button>
         </div>
       </div>
 
+      {exportError && <div role="alert" className="alert alert-error">{exportError}</div>}
       {errorMsg && <div className="alert alert-error"><AlertCircle size={16} />{errorMsg}</div>}
 
       {/* Stat cards */}
