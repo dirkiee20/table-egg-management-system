@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Wallet, Plus, Download, Loader2, AlertCircle } from 'lucide-react';
+import { Wallet, Plus, Loader2, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
+import CsvExportButton from '../components/CsvExportButton';
 import '../App.css';
 
 const IncomeManagement = () => {
@@ -32,6 +33,14 @@ const IncomeManagement = () => {
       setLoading(false);
     }
   };
+
+  const reportRows = () => [
+    ['Date', 'Source', 'Category', 'Reference type', 'Reference ID', 'Amount (PHP)', 'Notes', 'Status'],
+    ...incomes.map(row => [
+      row.date, row.source, row.category, row.referenceType, row.referenceId,
+      row.amount.toFixed(2), row.notes, 'Deposited'
+    ])
+  ];
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -66,8 +75,8 @@ const IncomeManagement = () => {
           <h2>Income Management</h2>
           <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Note: Egg sales are automatically synced here when marked Paid in POS.</span>
         </div>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button className="btn-secondary"><Download size={18} /> Export</button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+          <CsvExportButton filename="income.csv" getRows={reportRows} disabled={loading || isSubmitting || !incomes.length} />
           <button className="btn-primary" onClick={() => setIsFormOpen(!isFormOpen)}>
             {isFormOpen ? 'Cancel' : <><Plus size={18} /> Record Extra Income</>}
           </button>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Receipt, Plus, Download, Loader2, AlertCircle } from 'lucide-react';
+import { Receipt, Plus, Loader2, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
+import CsvExportButton from '../components/CsvExportButton';
 import '../App.css';
 
 const ExpenseManagement = () => {
@@ -32,6 +33,13 @@ const ExpenseManagement = () => {
     }
   };
 
+  const reportRows = () => [
+    ['Date', 'Category', 'Title', 'Vendor', 'Amount (PHP)', 'Notes', 'Status'],
+    ...expenses.map(row => [
+      row.date, row.category, row.title, row.vendor, row.amount.toFixed(2), row.notes, 'Recorded'
+    ])
+  ];
+
   const handleSave = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -62,8 +70,8 @@ const ExpenseManagement = () => {
     <div className="page-container">
       <div className="page-header">
         <h2>Expense Management</h2>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button className="btn-secondary"><Download size={18} /> Export</button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+          <CsvExportButton filename="expenses.csv" getRows={reportRows} disabled={loading || isSubmitting || !expenses.length} />
           <button className="btn-primary" onClick={() => setIsFormOpen(!isFormOpen)}>
             {isFormOpen ? 'Close Form' : <><Plus size={18} /> Record Expense</>}
           </button>

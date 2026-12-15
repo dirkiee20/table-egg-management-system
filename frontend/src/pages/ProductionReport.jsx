@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, parseISO, isValid } from 'date-fns';
-import { AlertCircle, CalendarDays, Download, Loader2, Printer } from 'lucide-react';
+import { AlertCircle, CalendarDays, Loader2, Printer } from 'lucide-react';
 import { api } from '../services/api';
+import CsvExportButton from '../components/CsvExportButton';
 import '../App.css';
 
 const EGGS_PER_TRAY = 30;
@@ -28,8 +29,6 @@ const formatFlockReference = (record, flock) => {
   const parts = [flock.house, flock.batchId].filter(Boolean);
   return parts.length > 0 ? parts.join(' / ') : `Flock #${record.flockId}`;
 };
-
-const escapeCsvValue = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
 const ProductionReport = () => {
   const [rows, setRows] = useState([]);
@@ -167,11 +166,7 @@ const ProductionReport = () => {
     ? 'Invalid date range'
     : `${format(rangeBounds.start, 'MMM dd, yyyy')} to ${format(rangeBounds.end, 'MMM dd, yyyy')}`;
 
-  const exportCsv = () => {
-    if (hasInvalidRange || filteredRows.length === 0) {
-      return;
-    }
-
+  const reportRows = () => {
     const headers = [
       'Date',
       'Flock Reference',
@@ -208,16 +203,8 @@ const ProductionReport = () => {
       row.reject,
       row.feedConsumed.toFixed(2),
       row.remarks
-    ]).map(escapeCsvValue).join(','));
-
-    const csvContent = `data:text/csv;charset=utf-8,${[headers.join(','), ...csvRows].join('\n')}`;
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `production_report_${today}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    ]));
+    return [headers, ...csvRows];
   };
 
   const printPdf = () => {
@@ -234,9 +221,12 @@ const ProductionReport = () => {
           <p className="page-subtitle">Review staff production output by date range and export the filtered report.</p>
         </div>
         <div style={{ display: 'flex', gap: '12px' }} className="no-print">
-          <button className="btn-secondary" onClick={exportCsv} disabled={filteredRows.length === 0 || hasInvalidRange}>
-            <Download size={18} /> Export CSV
-          </button>
+          <CsvExportButton
+            label="Export CSV"
+            filename={`production_report_${today}.csv`}
+            getRows={reportRows}
+            disabled={loading || !filteredRows.length || hasInvalidRange}
+          />
           <button className="btn-secondary" onClick={printPdf} disabled={hasInvalidRange}>
             <Printer size={18} /> Print PDF
           </button>
